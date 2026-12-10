@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Market Pressure</title>
+<style>
+:root{
+  --bg:#0a0e17;--panel:#111826;--panel2:#0d1320;--line:#1e2738;--line2:#2a354b;
+  --tx:#e6eaf2;--mut:#7f8ba3;--dim:#56617a;
+  --buy:#26d0a0;--sell:#ff5c7a;--acc:#6c8cff;--warn:#f5b84b;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--tx);font:13.5px/1.45 var(--sans);-webkit-font-smoothing:antialiased;min-height:100vh;
+  background:linear-gradient(180deg,#0f1626 0,var(--bg) 340px)}
+.wrap{max-width:1360px;margin:0 auto;padding:0 20px 40px}
+
+/* top bar */
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 0 14px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.brand{display:flex;align-items:center;gap:12px}
+.mark{width:32px;height:32px;border-radius:8px;background:linear-gradient(145deg,var(--buy),var(--acc));display:grid;place-items:center}
+.mark svg{width:18px;height:18px}
+.brand h1{margin:0;font-size:16px;font-weight:650;letter-spacing:.2px}
+.brand small{display:block;color:var(--mut);font-size:11.5px;margin-top:1px}
+.status{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 11px;border-radius:7px;border:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--mut)}
+.pill b{color:var(--tx);font-weight:600;font-variant-numeric:tabular-nums}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.s-live{color:var(--tx)}.s-live .dot{background:var(--buy);box-shadow:0 0 0 3px rgba(38,208,160,.18)}
+.s-stale .dot,.s-waiting .dot,.s-connecting .dot{background:var(--warn)}
+.s-error .dot,.s-no_credentials .dot{background:var(--sell)}
+
+/* panels */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.panel-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 16px;border-bottom:1px solid var(--line)}
+.panel-h h2{margin:0;font-size:11.5px;font-weight:650;text-transform:uppercase;letter-spacing:.09em;color:var(--mut)}
+.panel-b{padding:14px 16px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+
+/* controls */
+.controls{display:grid;grid-template-columns:150px 160px minmax(220px,1.3fr) minmax(240px,1.3fr) auto;gap:16px;align-items:end;padding:14px 16px;margin-bottom:14px}
+label{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--dim);margin-bottom:6px;font-weight:600}
+label span{color:var(--tx);text-transform:none;letter-spacing:0;font-weight:600;margin-left:4px}
+select,input[type=number],button{font:inherit;color:var(--tx);background:var(--panel2);border:1px solid var(--line2);border-radius:8px;height:34px;padding:0 10px;width:100%;outline:none;transition:border-color .15s,background .15s}
+select:focus,input:focus,button:focus-visible{border-color:var(--acc)}
+option{background:#111826}
+button{cursor:pointer;width:auto;font-weight:550}
+button:hover{background:#18213a}
+button.primary{background:var(--acc);border-color:var(--acc);color:#0a1030;font-weight:650;padding:0 16px}
+button.primary:hover{background:#839eff}
+input[type=range]{width:100%;height:34px;accent-color:var(--acc);margin:0;background:transparent;border:0;padding:0}
+.row{display:flex;gap:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;grid-column:1/-1;margin-top:-4px}
+.chips:empty{display:none}
+.chip{display:inline-flex;gap:4px;align-items:center;background:rgba(108,140,255,.12);border:1px solid rgba(108,140,255,.35);border-radius:6px;padding:2px 4px 2px 9px;font:600 12px var(--mono)}
+.chip b{cursor:pointer;color:var(--mut);padding:0 5px;font-weight:400}.chip b:hover{color:var(--tx)}
+
+.banner{display:none;margin-bottom:14px;padding:10px 14px;border-radius:9px;border:1px solid;font-size:13px}
+.banner.show{display:block}
+.banner.err{background:rgba(255,92,122,.08);border-color:rgba(255,92,122,.4)}
+.banner.warn{background:rgba(245,184,75,.07);border-color:rgba(245,184,75,.35)}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr) 1.9fr;gap:12px;margin-bottom:14px}
+.kpi{padding:14px 16px}
+.kpi .l{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--dim);font-weight:600}
+.kpi .v{font-size:24px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+.kpi .sub{font-size:12px;color:var(--mut);margin-top:3px}
+.buy{color:var(--buy)}.sell{color:var(--sell)}
+
+/* share card */
+.share{padding:14px 18px 16px;display:flex;flex-direction:column;justify-content:space-between;border-color:var(--line2);
+  background:linear-gradient(180deg,#131c2e,var(--panel))}
+.share-nums{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:6px}
+.share-nums .n{font-size:38px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.share-nums .n small{font-size:20px;font-weight:700;margin-left:1px}
+.share-nums .t{font-size:11px;font-weight:700;letter-spacing:.12em;margin-bottom:5px}
+.share-nums .r{text-align:right}
+.sbar{display:flex;height:16px;border-radius:5px;overflow:hidden;background:var(--line);margin:14px 0 8px;gap:2px}
+.sbar i{display:block;height:100%;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.sbar .b{background:var(--buy);border-radius:5px 0 0 5px}.sbar .s{background:var(--sell);border-radius:0 5px 5px 0}
+.share-foot{font-size:11.5px;color:var(--mut);display:flex;justify-content:space-between}
+
+/* charts */
+.charts{margin-bottom:14px}
+svg{display:block}
+svg text{fill:var(--dim);font-size:10.5px;font-family:var(--mono)}
+svg text.atm{fill:var(--acc);font-weight:700}
+
+/* table */
+.tw{overflow:auto;max-height:560px}
+table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
+th,td{padding:8px 14px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);font-weight:650;position:sticky;top:0;background:#0f1624;z-index:1;border-bottom:1px solid var(--line2)}
+th:first-child,td:first-child{text-align:left;padding-left:16px}
+th.grp{text-align:center;color:var(--dim)}
+td.k{font:700 13px var(--mono)}
+tbody tr:hover td{background:rgba(255,255,255,.025)}
+tr.atm td{background:rgba(108,140,255,.12)!important}
+tr.atm td.k{box-shadow:inset 3px 0 0 var(--acc)}
+.tag{margin-left:8px;font:700 9.5px var(--sans);letter-spacing:.06em;border-radius:4px;padding:2px 5px;vertical-align:1px}
+.tag.atm{background:var(--acc);color:#0a1030}
+.tag.w{border:1px solid var(--acc);color:var(--acc)}
+.na{color:var(--dim);font-style:italic}
+tr.why td{font-size:11px;padding:2px 16px 7px;color:var(--dim);text-align:left}
+.note{color:var(--dim);font-size:11.5px;padding:10px 16px 12px}
+
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.share{grid-column:1/-1}.controls{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.wrap{padding:0 12px 30px}.kpis{grid-template-columns:1fr 1fr}.controls{grid-template-columns:1fr}.share-nums .n{font-size:30px}}
+.tip{position:fixed;pointer-events:none;background:#0b1020;border:1px solid var(--line2);border-radius:8px;padding:8px 11px;font-size:12px;display:none;z-index:9;font-variant-numeric:tabular-nums;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#06101c" stroke-width="2.6" stroke-linecap="round"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></div>
+      <div><h1>Market Pressure</h1><small>Strike-wise order-book pressure · contract quantities</small></div>
+    </div>
+    <div class="status">
+      <span id="cov" class="pill" style="display:none"></span>
+      <span id="fresh" class="pill" style="display:none"></span>
+      <span id="conn" class="pill s-connecting"><span class="dot"></span><b id="connTxt">Starting…</b></span>
+    </div>
+  </div>
+
+  <div id="banner" class="banner"></div>
+
+  <section class="panel controls">
+    <div><label>Market</label><select id="market"></select></div>
+    <div><label>Expiry</label><select id="expiry"></select></div>
+    <div><label>ATM window<span id="winVal"></span></label><input id="win" type="range" min="0" max="20" value="5"></div>
+    <div><label>Watch extra strike</label><div class="row"><select id="extraSel"></select><button id="addExtra">Add</button></div></div>
+    <div><button id="refresh" class="primary">Refresh</button></div>
+    <div id="chips" class="chips"></div>
+  </section>
+
+  <section class="kpis">
+    <div class="panel kpi"><div class="l">Underlying</div><div class="v" id="kLtp">—</div><div class="sub" id="kMeta">—</div></div>
+    <div class="panel kpi"><div class="l">ATM strike</div><div class="v" id="kAtm">—</div><div class="sub" id="kExp">—</div></div>
+    <div class="panel kpi"><div class="l">Buy pressure</div><div class="v buy" id="kBuy">—</div><div class="sub">contracts</div></div>
+    <div class="panel kpi"><div class="l">Sell pressure</div><div class="v sell" id="kSell">—</div><div class="sub">contracts</div></div>
+    <div class="panel kpi share">
+      <div class="l">Buy / sell share <span id="shareTxt" style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--mut);margin-left:6px"></span></div>
+      <div class="share-nums">
+        <div><div class="t buy">BUY</div><div class="n buy" id="shB">—</div></div>
+        <div class="r"><div class="t sell">SELL</div><div class="n sell" id="shS">—</div></div>
+      </div>
+      <div class="sbar"><i class="b" id="bB" style="width:50%"></i><i class="s" id="bS" style="width:50%"></i></div>
+      <div class="share-foot"><span>Net <b id="kNet" style="color:var(--tx)">—</b></span><span id="kNetD">buy − sell</span></div>
+    </div>
+  </section>
+
+  <section class="panel charts">
+    <div class="panel-h"><h2>Strike-wise pressure</h2>
+      <div class="legend"><span><i style="background:var(--buy)"></i>Buy</span><span><i style="background:var(--sell)"></i>Sell</span></div></div>
+    <div class="panel-b" style="padding-bottom:4px"><svg id="chart" viewBox="0 0 1100 280" width="100%"></svg></div>
+    <div class="panel-h" style="border-top:1px solid var(--line);padding-top:11px;padding-bottom:11px"><h2>Net pressure · buy − sell</h2></div>
+    <div class="panel-b"><svg id="net" viewBox="0 0 1100 130" width="100%"></svg></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-h"><h2>Strike table</h2><span class="legend" id="tblNote"></span></div>
+    <div class="tw"><table>
+      <thead><tr><th>Strike</th><th>CE total buy</th><th>CE total sell</th><th>PE total buy</th><th>PE total sell</th><th>Buy pressure</th><th>Sell pressure</th><th>Net pressure</th></tr></thead>
+      <tbody id="tbody"><tr><td colspan="8" class="na" style="padding:16px">Select a market to begin.</td></tr></tbody>
+    </table></div>
+    <div class="note">Buy = CE total buy + PE total sell · Sell = PE total buy + CE total sell · Net = Buy − Sell. Broker-reported aggregate order-book quantities (contracts) — not executed volume or traded value. Totals and shares include valid, synchronized strikes only.</div>
+  </section>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>n==null?'—':Math.round(n).toLocaleString('en-IN');
+const sgn=n=>n==null?'—':(n>0?'+':n<0?'−':'')+Math.abs(Math.round(n)).toLocaleString('en-IN');
+const cls=n=>n>0?'buy':n<0?'sell':'';
+const compact=n=>{const a=Math.abs(n);return a>=1e7?(n/1e7).toFixed(1)+'Cr':a>=1e5?(n/1e5).toFixed(1)+'L':a>=1e3?(n/1e3).toFixed(0)+'k':String(Math.round(n))};
+let sel={market:null,expiry:null,window:5,extra:[]}, strikesAll=[];
+
+async function api(path,opt){const r=await fetch(path,opt);if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.json()}
+function banner(msg,kind){const b=$('banner');if(!msg){b.className='banner';return}b.className='banner show '+kind;b.textContent=msg}
+async function push(){ if(!sel.market||!sel.expiry)return;
+  try{await api('/api/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sel)})}catch(e){banner(e.message,'err')} }
+function renderChips(){ $('chips').innerHTML=sel.extra.map(s=>`<span class="chip">${s}<b data-s="${s}">✕</b></span>`).join('');
+  $('extraSel').innerHTML=strikesAll.filter(s=>!sel.extra.includes(s)).map(s=>`<option>${s}</option>`).join('') }
+function winLabel(){const w=sel.window;$('winVal').textContent=w===0?'· ATM only':`· ±${w} (${2*w+1} strikes)`}
+async function loadExpiries(m){const {expiries}=await api('/api/expiries?market='+m);$('expiry').innerHTML=expiries.map(e=>`<option>${e}</option>`).join('');return expiries}
+async function loadStrikes(){ if(!sel.market||!sel.expiry)return; strikesAll=(await api(`/api/strikes?market=${sel.market}&expiry=${sel.expiry}`)).strikes; renderChips() }
+
+async function init(){
+  const c=await api('/api/config');
+  $('win').max=c.max_window||20;
+  $('market').innerHTML=c.markets.map(m=>`<option>${m}</option>`).join('');
+  sel=Object.assign(sel,c.selection.market?c.selection:{market:c.markets[0]});
+  $('market').value=sel.market;
+  try{
+    const ex=await loadExpiries(sel.market);
+    if(!sel.expiry||!ex.includes(sel.expiry))sel.expiry=ex[0];
+    $('expiry').value=sel.expiry; $('win').value=sel.window; winLabel();
+    await loadStrikes(); await push();
+  }catch(e){banner('Could not load instruments: '+e.message,'err'); winLabel()}
+  tick(); setInterval(tick,1000);
+}
+$('market').onchange=async e=>{sel.market=e.target.value;sel.extra=[];try{const ex=await loadExpiries(sel.market);sel.expiry=ex[0];await loadStrikes();await push();banner('')}catch(err){banner('Could not load instruments: '+err.message,'err')}}
+$('expiry').onchange=async e=>{sel.expiry=e.target.value;sel.extra=[];await loadStrikes();await push()}
+$('win').oninput=e=>{sel.window=+e.target.value;winLabel()}; $('win').onchange=push;
+$('addExtra').onclick=async()=>{const v=parseFloat($('extraSel').value);if(isNaN(v))return;sel.extra=[...sel.extra,v].sort((a,b)=>a-b);renderChips();await push()}
+$('chips').onclick=async e=>{const s=e.target.dataset.s;if(s==null)return;sel.extra=sel.extra.filter(x=>x!=+s);renderChips();await push()}
+$('refresh').onclick=async()=>{await api('/api/refresh',{method:'POST'});await push();tick()}
+
+async function tick(){ try{ render(await api('/api/state')) } catch(e){ setConn('error','Server unreachable') } }
+function setConn(s,t){$('conn').className='pill s-'+s;$('connTxt').textContent=t}
+const LABEL={live:'Live',stale:'Stale',waiting:'Waiting for data',connecting:'Connecting',error:'Error',no_credentials:'No credentials',idle:'Connected'};
+
+function render(s){
+  setConn(s.status,LABEL[s.status]||s.status);
+  if(s.status==='no_credentials'||s.status==='error')banner(s.message,'err');
+  else if(['stale','connecting','waiting'].includes(s.status))banner(s.message,'warn'); else banner('');
+  const cv=$('cov'), f=$('fresh');
+  if(s.coverage.total){cv.style.display='';cv.innerHTML=`Valid strikes <b>${s.coverage.valid}/${s.coverage.total}</b>`}else cv.style.display='none';
+  if(s.oldest_age!=null){f.style.display='';f.innerHTML=`Data age <b>${s.newest_age.toFixed(0)}–${s.oldest_age.toFixed(0)}s</b>`}else f.style.display='none';
+
+  const se=s.selection;
+  $('kLtp').textContent=s.ltp!=null?s.ltp.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+  $('kMeta').textContent=se.market||'—';
+  $('kAtm').textContent=s.atm!=null?s.atm.toLocaleString('en-IN'):'—';
+  $('kExp').textContent=se.expiry?'Expiry '+se.expiry:'—';
+  const t=s.totals;
+  $('kBuy').textContent=t?fmt(t.buy):'—'; $('kSell').textContent=t?fmt(t.sell):'—';
+  $('kNet').textContent=t?sgn(t.net):'—'; $('kNet').style.color=t?(t.net>0?'var(--buy)':t.net<0?'var(--sell)':''):'';
+  $('kNetD').textContent=t?(t.net>0?'Buy side heavier':t.net<0?'Sell side heavier':'Balanced'):'buy − sell';
+  const bs=t&&t.buy_share!=null?t.buy_share:null;
+  $('bB').style.width=(bs??50)+'%'; $('bS').style.width=(bs!=null?100-bs:50)+'%';
+  $('bB').style.opacity=$('bS').style.opacity=bs==null?.25:1;
+  $('shB').innerHTML=bs!=null?`${bs.toFixed(1)}<small>%</small>`:'—'; $('shS').innerHTML=bs!=null?`${(100-bs).toFixed(1)}<small>%</small>`:'—';
+  $('shareTxt').textContent=t?`${fmt(t.buy+t.sell)} contracts`:'';
+  chart(s.rows); netChart(s.rows); table(s);
+}
+
+function showTip(ev,html){const t=$('tip');t.innerHTML=html;t.style.display='block';t.style.left=Math.min(ev.clientX+14,innerWidth-220)+'px';t.style.top=(ev.clientY+14)+'px'}
+function hideTip(){$('tip').style.display='none'}
+function tipHtml(r){return `<b>${r.strike}</b>${r.is_atm?' · ATM':''}<br>`+(r.valid?`<span class="buy">Buy ${fmt(r.buy)}</span><br><span class="sell">Sell ${fmt(r.sell)}</span><br>Net ${sgn(r.net)}`:`<i>Unavailable</i><br>${r.reason||''}`)}
+function labelStep(n,g){return Math.max(1,Math.ceil(40/g))}
+function showLbl(rows,i,st){const a=rows.findIndex(r=>r.is_atm);return rows[i].is_atm||(i%st===0&&(a<0||Math.abs(i-a)>=st))}
+
+function chart(rows){
+  const svg=$('chart'); if(!rows.length){svg.innerHTML='<text x="550" y="140" text-anchor="middle">No strikes yet — waiting for the underlying price</text>';return}
+  const W=1100,H=280,L=52,R=8,T=10,B=26,pw=W-L-R,ph=H-T-B;
+  const max=Math.max(1,...rows.filter(r=>r.valid).map(r=>Math.max(r.buy,r.sell)));
+  const n=rows.length,g=pw/n,bw=Math.max(2,Math.min(22,g*.38)),st=labelStep(n,g);
+  let o='';
+  for(let i=0;i<=4;i++){const y=T+ph-ph*i/4;o+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#1e2738"/><text x="${L-8}" y="${y+3}" text-anchor="end">${compact(max*i/4)}</text>`}
+  rows.forEach((r,i)=>{const cx=L+g*i+g/2,base=T+ph;
+    if(r.is_atm)o+=`<rect x="${cx-g/2}" y="${T}" width="${g}" height="${ph}" fill="rgba(108,140,255,.13)"/>`;
+    if(r.valid){const hb=ph*r.buy/max,hs=ph*r.sell/max;
+      o+=`<rect x="${cx-bw-.5}" y="${base-hb}" width="${bw}" height="${Math.max(hb,1)}" rx="1.5" fill="var(--buy)"/><rect x="${cx+.5}" y="${base-hs}" width="${bw}" height="${Math.max(hs,1)}" rx="1.5" fill="var(--sell)"/>`}
+    else o+=`<rect x="${cx-bw}" y="${base-10}" width="${bw*2}" height="10" rx="2" fill="none" stroke="var(--dim)" stroke-dasharray="2 2"/>`;
+    if(showLbl(rows,i,st))o+=`<text x="${cx}" y="${H-8}" text-anchor="middle" ${r.is_atm?'class="atm"':''}>${r.strike}</text>`;
+    o+=`<rect data-i="${i}" x="${cx-g/2}" y="${T}" width="${g}" height="${ph+B}" fill="transparent"/>`});
+  o+=`<line x1="${L}" x2="${W-R}" y1="${T+ph}" y2="${T+ph}" stroke="#2a354b"/>`;
+  svg.innerHTML=o; bindTip(svg,rows)}
+function netChart(rows){
+  const svg=$('net'); if(!rows.length){svg.innerHTML='';return}
+  const W=1100,H=130,L=52,R=8,T=6,B=22,pw=W-L-R,ph=H-T-B,mid=T+ph/2;
+  const max=Math.max(1,...rows.filter(r=>r.valid).map(r=>Math.abs(r.net)));
+  const n=rows.length,g=pw/n,bw=Math.max(3,Math.min(34,g*.62)),st=labelStep(n,g);
+  let o=`<text x="${L-8}" y="${T+8}" text-anchor="end">+${compact(max)}</text><text x="${L-8}" y="${T+ph}" text-anchor="end">−${compact(max)}</text>`;
+  rows.forEach((r,i)=>{const cx=L+g*i+g/2;
+    if(r.is_atm)o+=`<rect x="${cx-g/2}" y="${T}" width="${g}" height="${ph}" fill="rgba(108,140,255,.13)"/>`;
+    if(r.valid){const h=(ph/2)*Math.abs(r.net)/max;o+=`<rect x="${cx-bw/2}" y="${r.net>=0?mid-h:mid}" width="${bw}" height="${Math.max(h,1)}" rx="1.5" fill="${r.net>=0?'var(--buy)':'var(--sell)'}"/>`}
+    else o+=`<circle cx="${cx}" cy="${mid}" r="2.2" fill="var(--dim)"/>`;
+    if(showLbl(rows,i,st))o+=`<text x="${cx}" y="${H-6}" text-anchor="middle" ${r.is_atm?'class="atm"':''}>${r.strike}</text>`;
+    o+=`<rect data-i="${i}" x="${cx-g/2}" y="${T}" width="${g}" height="${ph+B}" fill="transparent"/>`});
+  o+=`<line x1="${L}" x2="${W-R}" y1="${mid}" y2="${mid}" stroke="#2a354b"/>`;
+  svg.innerHTML=o; bindTip(svg,rows)}
+function bindTip(svg,rows){svg.onmousemove=e=>{const i=e.target.dataset&&e.target.dataset.i;if(i==null)return hideTip();showTip(e,tipHtml(rows[+i]))};svg.onmouseleave=hideTip}
+
+function table(s){
+  const tb=$('tbody');
+  if(!s.rows.length){tb.innerHTML=`<tr><td colspan="8" class="na" style="padding:16px">${s.selection.market?'Waiting for the underlying price to determine ATM…':'Select a market to begin.'}</td></tr>`;$('tblNote').textContent='';return}
+  $('tblNote').textContent=`${s.rows.length} strikes`;
+  tb.innerHTML=s.rows.map(r=>{
+    const q=v=>v==null?'<span class="na">—</span>':fmt(v);
+    const un=`<span class="na">unavailable</span>`;
+    const tag=r.is_atm?'<span class="tag atm">ATM</span>':(r.extra&&!r.in_window?'<span class="tag w">WATCH</span>':'');
+    return `<tr class="${r.is_atm?'atm':''}"><td class="k">${r.strike}${tag}</td><td>${q(r.ce_buy)}</td><td>${q(r.ce_sell)}</td><td>${q(r.pe_buy)}</td><td>${q(r.pe_sell)}</td>`
+      +(r.valid?`<td class="buy">${fmt(r.buy)}</td><td class="sell">${fmt(r.sell)}</td><td class="${cls(r.net)}">${sgn(r.net)}</td>`:`<td>${un}</td><td>${un}</td><td>${un}</td>`)+'</tr>'
+      +(!r.valid&&r.reason?`<tr class="why"><td colspan="8">↳ ${r.reason}</td></tr>`:'')}).join('')}
+
+init();
+</script>
+</body>
+</html>
